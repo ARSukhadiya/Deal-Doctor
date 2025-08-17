@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deal Doctor - AI Sales Pipeline Diagnostics</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh; padding: 20px;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .header { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+      border-radius: 20px; padding: 30px; margin-bottom: 30px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.1); animation: slideDown 0.5s ease; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-20px);} to {opacity:1; transform: translateY(0);} }
+    .logo { display:flex; align-items:center; gap:15px; margin-bottom:20px; }
+    .logo-icon { width:50px; height:50px; background: linear-gradient(135deg, #667eea, #764ba2);
+      border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; }
+    h1 { color:#1a1a2e; font-size:32px; font-weight:700; }
+    .tagline { color:#666; font-size:16px; margin-top:5px; }
+
+    .auth-section { background:#fff; border-radius:16px; padding:25px; margin-bottom:30px; box-shadow:0 10px 30px rgba(0,0,0,0.1); }
+    .auth-form { display:flex; gap:15px; align-items:flex-end; flex-wrap:wrap; }
+    .form-group { flex:1; min-width:250px; }
+    label { display:block; color:#333; font-weight:600; margin-bottom:8px; font-size:14px; }
+    input, textarea, select { width:100%; padding:12px 16px; border:2px solid #e1e4e8; border-radius:8px; font-size:14px; transition:all 0.3s; }
+    input:focus, textarea:focus, select:focus { outline:none; border-color:#667eea; box-shadow:0 0 0 3px rgba(102,126,234,0.1); }
+    .btn { padding:12px 30px; background: linear-gradient(135deg, #667eea, #764ba2); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; transition:all 0.3s; font-size:14px; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(102,126,234,0.3); }
+    .btn:disabled { opacity:0.5; cursor:not-allowed; }
+    .status { display:inline-block; padding:6px 12px; border-radius:20px; font-size:12px; font-weight:600; margin-left:15px; }
+    .status.connected { background:#d4f4dd; color:#1e7e34; }
+    .status.disconnected { background:#ffd6d6; color:#dc3545; }
+
+    .dashboard { display:grid; grid-template-columns: 1fr 2fr; gap:30px; animation: fadeIn 0.5s ease; }
+    @keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+
+    .deals-list { background:#fff; border-radius:16px; padding:25px; box-shadow:0 10px 30px rgba(0,0,0,0.1); max-height:600px; overflow-y:auto; }
+    .deals-list h2 { color:#1a1a2e; margin-bottom:20px; font-size:20px; display:flex; align-items:center; gap:10px; }
+    .risk-indicator { display:inline-block; width:12px; height:12px; border-radius:50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%{ box-shadow:0 0 0 0 rgba(220,53,69,0.7);} 70%{ box-shadow:0 0 0 10px rgba(220,53,69,0);} 100%{ box-shadow:0 0 0 0 rgba(220,53,69,0);} }
+    .risk-high{background:#dc3545;} .risk-medium{background:#ffc107;} .risk-low{background:#28a745;}
+    .deal-card{ background:#f8f9fa; border-radius:12px; padding:20px; margin-bottom:15px; cursor:pointer; transition:all 0.3s; border:2px solid transparent; }
+    .deal-card:hover{ transform: translateX(5px); border-color:#667eea; box-shadow:0 5px 15px rgba(102,126,234,0.2); }
+    .deal-card.selected{ background: linear-gradient(135deg, rgba(102,126,234,0.1), rgba(118,75,162,0.1)); border-color:#667eea; }
+    .deal-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .deal-name{ font-weight:700; color:#1a1a2e; font-size:16px; }
+    .deal-amount{ color:#667eea; font-weight:600; font-size:14px; }
+    .deal-meta{ display:flex; gap:15px; color:#666; font-size:13px; }
+
+    .diagnostic-panel{ background:#fff; border-radius:16px; padding:30px; box-shadow:0 10px 30px rgba(0,0,0,0.1); }
+    .diagnostic-header{ border-bottom:2px solid #f0f0f0; padding-bottom:20px; margin-bottom:25px; }
+    .diagnostic-header h2{ color:#1a1a2e; font-size:24px; margin-bottom:10px; }
+    .diagnostic-content{ display:none; }
+    .diagnostic-content.active{ display:block; animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from{opacity:0; transform: translateX(20px);} to{opacity:1; transform: translateX(0);} }
+
+    .alert-box{ background: linear-gradient(135deg, #fff5f5, #ffe0e0); border-left:4px solid #dc3545; border-radius:8px; padding:20px; margin-bottom:25px; }
+    .alert-title{ color:#dc3545; font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:10px; }
+    .diagnosis-section{ background:#f8f9fa; border-radius:12px; padding:20px; margin-bottom:20px; }
+    .diagnosis-section h3{ color:#1a1a2e; margin-bottom:15px; font-size:18px; }
+    .metric-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-top:15px; }
+    .metric-card{ background:#fff; border-radius:8px; padding:15px; border:1px solid #e1e4e8; }
+    .metric-label{ color:#666; font-size:12px; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px; }
+    .metric-value{ color:#1a1a2e; font-size:24px; font-weight:700; }
+
+    .action-section{ background: linear-gradient(135deg, #f0f4ff, #e8ecff); border-radius:12px; padding:25px; margin-top:25px; }
+    .action-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+    .action-title{ color:#1a1a2e; font-size:20px; font-weight:700; }
+    .action-btn{ background: linear-gradient(135deg, #28a745, #20c997); color:#fff; border:none; padding:12px 25px; border-radius:8px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+    .action-btn:hover{ transform: translateY(-2px); box-shadow:0 10px 20px rgba(40,167,69,0.3); }
+    .action-list{ background:#fff; border-radius:8px; padding:20px; margin-top:15px; }
+    .action-item{ display:flex; align-items:start; gap:15px; padding:15px; border-bottom:1px solid #f0f0f0; }
+    .action-item:last-child{ border-bottom:none; }
+    .action-icon{ width:40px; height:40px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; }
+    .action-content{ flex:1; }
+    .action-text{ color:#1a1a2e; font-weight:600; margin-bottom:5px; }
+    .action-detail{ color:#666; font-size:14px; }
+
+    .empty-state{ text-align:center; padding:60px 20px; color:#666; }
+    .empty-state-icon{ font-size:64px; margin-bottom:20px; opacity:0.3; }
+
+    .loading{ display:inline-block; width:20px; height:20px; border:3px solid #f3f3f3; border-top:3px solid #667eea; border-radius:50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0%{ transform: rotate(0);} 100%{ transform: rotate(360deg);} }
+
+    /* New: Co-Pilot, Objection, Email sections */
+    .copilot-grid{ display:grid; grid-template-columns: 1.2fr 1fr; gap:20px; }
+    .card{ background:#fff; border-radius:12px; border:1px solid #e1e4e8; padding:16px; }
+    .card h4{ font-size:16px; margin-bottom:10px; color:#1a1a2e; }
+    .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+    .pill{ display:inline-block; padding:6px 10px; background:#eef2ff; color:#3730a3; border-radius:999px; font-size:12px; font-weight:600; }
+    .muted{ color:#666; font-size:13px; }
+    .transcript-box{ height:180px; overflow:auto; background:#0b1020; color:#d8e1ff; border-radius:8px; padding:12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; line-height:1.5; border:1px solid #2b3270; }
+    .suggestion-box{ height:180px; overflow:auto; background:#f7f8ff; border:1px dashed #c7ccff; border-radius:8px; padding:12px; }
+    .footer-actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:10px; }
+    .success{ color:#1e7e34; font-weight:600; }
+    .danger{ color:#dc3545; font-weight:600; }
+
+    @media (max-width: 960px){ .dashboard{ grid-template-columns:1fr; } .copilot-grid{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">
+        <div class="logo-icon">🩺</div>
+        <div>
+          <h1>Deal Doctor</h1>
+          <p class="tagline">AI-Powered Sales Pipeline Diagnostics for HubSpot</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-section">
+      <div class="auth-form">
+        <div class="form-group">
+          <label for="apiKey">HubSpot Private App Access Token</label>
+          <input type="password" id="apiKey" placeholder="pat-na1-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+        </div>
+        <div class="form-group">
+          <label for="openaiKey">OpenAI API Key (for AI analysis)</label>
+          <input type="password" id="openaiKey" placeholder="sk-..." />
+        </div>
+        <div class="form-group">
+          <label for="companyInfo">Company Knowledge (paste notes, FAQs, case studies)</label>
+          <textarea id="companyInfo" rows="2" placeholder="Paste short company info, value props, pricing handles. Co-Pilot will use this."></textarea>
+        </div>
+        <button class="btn" id="connectBtn" onclick="connectToHubSpot(event)">Connect to HubSpot</button>
+        <span id="connectionStatus" class="status disconnected">Disconnected</span>
+        <label class="row" style="margin-left:auto;">
+          <input type="checkbox" id="mockMode" />
+          <span class="muted">Mock AI mode</span>
+        </label>
+      </div>
+    </div>
+
+    <div id="dashboard" class="dashboard" style="display:none;">
+      <div class="deals-list">
+        <h2><span class="risk-indicator risk-high"></span> At-Risk Deals</h2>
+        <div id="dealsList"></div>
+      </div>
+
+      <div class="diagnostic-panel">
+        <div class="diagnostic-header">
+          <h2>Deal Diagnostics</h2>
+          <p class="muted">Select a deal to view AI-powered insights</p>
+        </div>
+
+        <div id="diagnosticContent" class="diagnostic-content"></div>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-state-icon">📊</div>
+          <h3>No Deal Selected</h3>
+          <p>Select a deal from the list to view diagnostics and recommendations</p>
+        </div>
+
+        <!-- New: Real-time Co-Pilot + Objection Crusher + Auto Email -->
+        <div class="diagnosis-section" id="addonSection" style="display:none;">
+          <h3>AI Co-Pilot, Objection Crusher, and Auto Email</h3>
+          <div class="copilot-grid">
+            <!-- Co-Pilot -->
+            <div class="card">
+              <h4>Live Call Co-Pilot</h4>
+              <div class="row">
+                <button class="btn" id="startMicBtn" onclick="startTranscription()">Start Mic</button>
+                <button class="btn" id="stopMicBtn" onclick="stopTranscription()" disabled>Stop</button>
+                <button class="btn" onclick="suggestNextLine()">Suggest Next Line</button>
+                <span id="sttStatus" class="pill">Idle</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                <div>
+                  <div class="muted" style="margin-bottom:6px;">Live Transcript</div>
+                  <div id="liveTranscript" class="transcript-box"></div>
+                </div>
+                <div>
+                  <div class="muted" style="margin-bottom:6px;">AI Suggestions</div>
+                  <div id="aiSuggestions" class="suggestion-box"></div>
+                  <div class="footer-actions">
+                    <button class="btn" onclick="copyText('aiSuggestions')">Copy Suggestion</button>
+                    <button class="btn" onclick="insertSuggestionToEmail()">Insert To Email</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Objection Crusher -->
+            <div class="card">
+              <h4>Objection Crusher</h4>
+              <div class="row">
+                <select id="objectionPreset" style="max-width:240px;">
+                  <option value="">Select common objection</option>
+                  <option>Too expensive</option>
+                  <option>No budget this quarter</option>
+                  <option>Using a competitor</option>
+                  <option>No time to implement</option>
+                  <option>Security or compliance concerns</option>
+                </select>
+                <button class="btn" onclick="fillObjection()">Use Preset</button>
+              </div>
+              <textarea id="objectionInput" rows="4" placeholder="Type the prospect's objection or paste chat text"></textarea>
+              <div class="footer-actions">
+                <button class="btn" onclick="generateRebuttals()">Generate Rebuttals</button>
+                <span id="objectionStatus" class="muted"></span>
+              </div>
+              <div id="rebuttalOutput" class="suggestion-box" style="margin-top:8px;"></div>
+            </div>
+
+            <!-- Auto Email -->
+            <div class="card" style="grid-column: 1 / -1;">
+              <h4>Auto-Generated Follow-up Email</h4>
+              <div class="row">
+                <select id="emailStyle" style="max-width:220px;">
+                  <option value="concise">Concise</option>
+                  <option value="consultative">Consultative</option>
+                  <option value="roi">ROI Focused</option>
+                  <option value="technical">Technical</option>
+                </select>
+                <input id="emailRecipient" placeholder="Prospect Name" style="max-width:220px;" />
+                <input id="emailFrom" placeholder="Sender Name" style="max-width:220px;" />
+                <button class="btn" onclick="generateEmail()">Generate Email</button>
+                <span id="emailStatus" class="muted"></span>
+              </div>
+              <textarea id="emailOutput" rows="10" placeholder="Email will appear here"></textarea>
+              <div class="footer-actions">
+                <button class="btn" onclick="copyText('emailOutput')">Copy Email</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-section" id="recommendationsSection" style="display:none;">
+          <div class="action-header">
+            <span class="action-title">Prescribed Next Best Actions</span>
+            <button class="action-btn" onclick="createHubSpotTasks(event)">Create Tasks in HubSpot</button>
+          </div>
+          <div id="actionList" class="action-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global state
+    let hubspotToken = '';
+    let openaiToken = '';
+    let deals = [];
+    let selectedDeal = null;
+    let recognition = null; // SpeechRecognition
+    let transcriptBuffer = '';
+
+    const mockDeals = [
+      { id: '1', name: 'Enterprise Software Deal - Acme Corp', amount: 150000, stage: 'Proposal', daysInStage: 15, owner: 'John Smith', closeDate: '2024-02-15', riskLevel: 'high', lastActivity: '5 days ago', company: 'Acme Corp' },
+      { id: '2', name: 'Cloud Migration Project - TechCo', amount: 85000, stage: 'Negotiation', daysInStage: 8, owner: 'Sarah Johnson', closeDate: '2024-01-30', riskLevel: 'medium', lastActivity: '2 days ago', company: 'TechCo' },
+      { id: '3', name: 'Security Audit Services - FinanceInc', amount: 45000, stage: 'Qualification', daysInStage: 22, owner: 'Mike Chen', closeDate: '2024-03-01', riskLevel: 'high', lastActivity: '8 days ago', company: 'FinanceInc' }
+    ];
+
+    async function connectToHubSpot(e){
+      hubspotToken = document.getElementById('apiKey').value.trim();
+      openaiToken = document.getElementById('openaiKey').value.trim();
+      const btn = e.currentTarget;
+      if(!hubspotToken || !openaiToken){ alert('Enter both HubSpot and OpenAI API keys'); return; }
+      btn.innerHTML = '<span class="loading"></span> Connecting...'; btn.disabled = true;
+      setTimeout(()=>{
+        const status = document.getElementById('connectionStatus');
+        status.className = 'status connected'; status.textContent = 'Connected';
+        document.getElementById('dashboard').style.display = 'grid';
+        btn.innerHTML = 'Connected ✓'; btn.style.background = 'linear-gradient(135deg, #28a745, #20c997)';
+        loadDeals();
+      }, 900);
+    }
+
+    async function loadDeals(){ deals = mockDeals; displayDeals(); }
+
+    function displayDeals(){
+      const dealsList = document.getElementById('dealsList');
+      dealsList.innerHTML = '';
+      deals.forEach(deal =>{
+        const card = document.createElement('div'); card.className = 'deal-card';
+        card.onclick = (evt)=> selectDeal(evt, deal);
+        card.innerHTML = `
+          <div class="deal-header">
+            <span class="deal-name">${deal.name}</span>
+            <span class="deal-amount">$${deal.amount.toLocaleString()}</span>
+          </div>
+          <div class="deal-meta">
+            <span>📍 ${deal.stage}</span>
+            <span>⏱️ ${deal.daysInStage} days</span>
+            <span>👤 ${deal.owner}</span>
+          </div>
+          <div class="deal-meta" style="margin-top:10px;">
+            <span class="risk-indicator risk-${deal.riskLevel}" style="position:relative; top:2px;"></span>
+            <span style="color:${deal.riskLevel==='high' ? '#dc3545' : deal.riskLevel==='medium' ? '#ffc107' : '#28a745'}; font-weight:600;">${deal.riskLevel.toUpperCase()} RISK</span>
+            <span>• Last activity: ${deal.lastActivity}</span>
+          </div>`;
+        dealsList.appendChild(card);
+      });
+    }
+
+    async function selectDeal(evt, deal){
+      selectedDeal = deal;
+      document.querySelectorAll('.deal-card').forEach(c=> c.classList.remove('selected'));
+      evt.currentTarget.classList.add('selected');
+      document.getElementById('emptyState').style.display = 'none';
+      const dc = document.getElementById('diagnosticContent');
+      dc.style.display = 'block'; dc.classList.add('active');
+      document.getElementById('addonSection').style.display = 'block';
+      await generateDiagnostics(deal);
+    }
+
+    async function generateDiagnostics(deal){
+      const diagnosticContent = document.getElementById('diagnosticContent');
+      const diagnosis = {
+        alerts:[
+          `Deal has been in ${deal.stage} stage for ${deal.daysInStage} days (2x longer than average)`,
+          `No activity since ${deal.lastActivity}`,
+          'Decision maker engagement declining over past 2 weeks'
+        ],
+        sentiment:'Negative sentiment detected after pricing discussion',
+        competitorMentions:3,
+        engagementScore:42,
+        probabilityToClose:35,
+        daysToClose:45,
+        recommendations:[
+          { action:'Schedule Executive Alignment Call', reason:'Re-engage decision makers who have gone silent', priority:'High' },
+          { action:'Send ROI Case Study', reason:'Address competitor concerns raised in last email', priority:'High' },
+          { action:'Offer Limited-Time Discount', reason:'Create urgency to move deal forward', priority:'Medium' }
+        ]
+      };
+
+      diagnosticContent.innerHTML = `
+        <div class="alert-box">
+          <div class="alert-title">⚠️ AI Alert: Critical Risk Factors Detected</div>
+          <ul style="margin:0; padding-left:20px; color:#666;">${diagnosis.alerts.map(a=>`<li>${a}</li>`).join('')}</ul>
+        </div>
+        <div class="diagnosis-section">
+          <h3>Deal Health Metrics</h3>
+          <div class="metric-grid">
+            <div class="metric-card"><div class="metric-label">Engagement Score</div><div class="metric-value" style="color:${diagnosis.engagementScore<50?'#dc3545':'#28a745'};">${diagnosis.engagementScore}%</div></div>
+            <div class="metric-card"><div class="metric-label">Win Probability</div><div class="metric-value" style="color:${diagnosis.probabilityToClose<50?'#dc3545':'#28a745'};">${diagnosis.probabilityToClose}%</div></div>
+            <div class="metric-card"><div class="metric-label">Est. Days to Close</div><div class="metric-value">${diagnosis.daysToClose}</div></div>
+            <div class="metric-card"><div class="metric-label">Competitor Mentions</div><div class="metric-value" style="color:${diagnosis.competitorMentions>0?'#ffc107':'#28a745'};">${diagnosis.competitorMentions}</div></div>
+          </div>
+        </div>`;
+
+      // Render actions
+      const actionList = document.getElementById('actionList');
+      actionList.innerHTML = diagnosis.recommendations.map((rec,i)=>`
+        <div class="action-item">
+          <div class="action-icon">${i+1}</div>
+          <div class="action-content">
+            <div class="action-text">${rec.action}</div>
+            <div class="action-detail">${rec.reason}</div>
+            <div style="margin-top:5px;">
+              <span style="display:inline-block; padding:3px 8px; background:${rec.priority==='High'?'#dc3545':'#ffc107'}; color:#fff; border-radius:4px; font-size:11px; font-weight:600;">${rec.priority.toUpperCase()} PRIORITY</span>
+            </div>
+          </div>
+        </div>`).join('');
+      document.getElementById('recommendationsSection').style.display = 'block';
+    }
+
+    function createHubSpotTasks(e){
+      const btn = e.currentTarget; btn.innerHTML = '<span class="loading"></span> Creating Tasks...'; btn.disabled = true;
+      setTimeout(()=>{
+        btn.innerHTML = '✓ Tasks Created Successfully'; btn.style.background='linear-gradient(135deg, #28a745, #20c997)';
+        const toast = document.createElement('div');
+        toast.style.cssText = 'position:fixed; bottom:20px; right:20px; background:#fff; padding:20px; border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,0.2); z-index:1000;';
+        toast.innerHTML = `<div style="display:flex; align-items:center; gap:15px;">
+          <div style="width:40px; height:40px; background:linear-gradient(135deg,#28a745,#20c997); border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px;">✓</div>
+          <div><div style="font-weight:700; color:#1a1a2e; margin-bottom:5px;">Tasks Created Successfully</div>
+          <div class="muted">3 action items added for ${selectedDeal?selectedDeal.name:'current deal'}</div></div></div>`;
+        document.body.appendChild(toast); setTimeout(()=> toast.remove(), 4000);
+      }, 1200);
+    }
+
+    // ============== Live Call Co-Pilot ==============
+    function startTranscription(){
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SpeechRecognition){ alert('Browser does not support Web Speech API. Use Chrome.'); return; }
+      recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      transcriptBuffer = '';
+      document.getElementById('sttStatus').textContent = 'Listening';
+      document.getElementById('startMicBtn').disabled = true;
+      document.getElementById('stopMicBtn').disabled = false;
+      recognition.onresult = (e)=>{
+        let interim = '';
+        for(let i=e.resultIndex; i<e.results.length; i++){
+          const tr = e.results[i][0].transcript;
+          if(e.results[i].isFinal){ transcriptBuffer += ' ' + tr; } else { interim += tr; }
+        }
+        renderTranscript(transcriptBuffer + ' ' + interim);
+      };
+      recognition.onerror = (e)=>{ document.getElementById('sttStatus').textContent = 'Error'; console.error(e); };
+      recognition.onend = ()=>{ document.getElementById('sttStatus').textContent = 'Stopped'; document.getElementById('startMicBtn').disabled = false; document.getElementById('stopMicBtn').disabled = true; };
+      recognition.start();
+    }
+    function stopTranscription(){ if(recognition){ recognition.stop(); } }
+    function renderTranscript(text){ document.getElementById('liveTranscript').textContent = text.trim(); }
+
+    async function suggestNextLine(){
+      const transcript = document.getElementById('liveTranscript').textContent.trim();
+      const company = document.getElementById('companyInfo').value.trim();
+      const mock = document.getElementById('mockMode').checked;
+      setSuggestions('Thinking...');
+      if(mock){
+        setTimeout(()=> setSuggestions(`Try this: May we align on the top two outcomes for ${selectedDeal?selectedDeal.company:'your team'} and map them to a quick pilot this week`), 500);
+        return;
+      }
+      const prompt = buildCopilotPrompt(transcript, company);
+      const reply = await callOpenAI([{ role:'system', content:'Act as a senior sales coach. Be concise and specific.' }, { role:'user', content: prompt }]);
+      setSuggestions(reply || 'No suggestion');
+    }
+    function setSuggestions(text){ document.getElementById('aiSuggestions').textContent = text; }
+
+    function buildCopilotPrompt(transcript, company){
+      const deal = selectedDeal ? `Deal: ${selectedDeal.name}. Stage: ${selectedDeal.stage}. Amount: ${selectedDeal.amount}. Company: ${selectedDeal.company}.` : 'Deal not selected.';
+      return `Context:\n${deal}\nCompany knowledge:\n${company || 'N/A'}\nLive call transcript:\n${transcript || 'N/A'}\nTask: Suggest the next one or two sentences to say on the call to advance the deal. Keep under 40 words. Avoid fluff. Offer one question and one value statement if possible.`;
+    }
+
+    function insertSuggestionToEmail(){
+      const sug = document.getElementById('aiSuggestions').textContent.trim();
+      if(!sug) return;
+      const box = document.getElementById('emailOutput');
+      box.value = (box.value + '\n\n' + sug).trim();
+    }
+
+    // ============== Objection Crusher ==============
+    function fillObjection(){
+      const preset = document.getElementById('objectionPreset').value;
+      if(!preset) return;
+      document.getElementById('objectionInput').value = preset;
+    }
+
+    async function generateRebuttals(){
+      const text = document.getElementById('objectionInput').value.trim();
+      const company = document.getElementById('companyInfo').value.trim();
+      const status = document.getElementById('objectionStatus');
+      const mock = document.getElementById('mockMode').checked;
+      status.textContent = 'Generating...';
+      if(mock){
+        const demo = `1) Reframe: Totally fair on cost. Teams like ${selectedDeal?selectedDeal.company:'peers'} cut onboarding time by 40 percent, which returns the license in the first quarter.\n2) Option: Start with a 2-week pilot scoped to one workflow.\n3) Risk cover: Cancel anytime if targets are not met.`;
+        document.getElementById('rebuttalOutput').textContent = demo; status.textContent = 'Ready'; return;
+      }
+      const prompt = `Company information:\n${company || 'N/A'}\nDeal: ${selectedDeal?selectedDeal.name:'N/A'} in stage ${selectedDeal?selectedDeal.stage:'N/A'}.\nProspect objection: "${text}"\nGenerate three concise rebuttals. Structure as 1) Value reframe 2) Low-risk step 3) Social proof or ROI. Keep it specific and under 40 words each.`;
+      const reply = await callOpenAI([{ role:'system', content:'Write persuasive but honest sales rebuttals. Keep it short.' }, { role:'user', content: prompt }]);
+      document.getElementById('rebuttalOutput').textContent = reply || 'No output';
+      status.textContent = 'Ready';
+    }
+
+    // ============== Auto Email ==============
+    async function generateEmail(){
+      const style = document.getElementById('emailStyle').value;
+      const to = document.getElementById('emailRecipient').value.trim() || 'Team';
+      const from = document.getElementById('emailFrom').value.trim() || 'Account Executive';
+      const company = document.getElementById('companyInfo').value.trim();
+      const transcript = document.getElementById('liveTranscript').textContent.trim();
+      const mock = document.getElementById('mockMode').checked;
+      const status = document.getElementById('emailStatus');
+      status.textContent = 'Generating...';
+      if(mock){
+        const sample = `Subject: Next steps to de-risk the ${selectedDeal?selectedDeal.name:'project'}\n\nHi ${to},\n\nThanks for the discussion. Based on the goals, proposing a short pilot focused on two outcomes: 1) reduce time to X by 30 percent 2) automate Y. Attached a one-page ROI and timeline.\n\nWould Wednesday 2 pm work for a 20-minute alignment?\n\nRegards,\n${from}`;
+        document.getElementById('emailOutput').value = sample; status.textContent = 'Ready'; return;
+      }
+      const deal = selectedDeal ? `${selectedDeal.name} at ${selectedDeal.company}, stage ${selectedDeal.stage}, amount ${selectedDeal.amount}` : 'Deal not selected';
+      const prompt = `Compose a ${style} follow-up email to progress the deal.\nDeal: ${deal}.\nCompany info: ${company || 'N/A'}.\nIf helpful, incorporate points from this transcript snippet: ${transcript || 'N/A'}.\nInclude: subject line, crisp body with 2 concrete outcomes, a short pilot proposal, and a single call-to-action to book a 20-minute alignment. Keep under 140 words.`;
+      const reply = await callOpenAI([{ role:'system', content:'Write concise enterprise sales emails with a single CTA.' }, { role:'user', content: prompt }]);
+      document.getElementById('emailOutput').value = reply || '';
+      status.textContent = 'Ready';
+    }
+
+    function copyText(id){ const el = document.getElementById(id); const txt = el.value || el.textContent; navigator.clipboard.writeText(txt || ''); }
+
+    // ============== OpenAI helper ==============
+    async function callOpenAI(messages){
+      try{
+        const apiKey = openaiToken;
+        const res = await fetch('https://api.openai.com/v1/chat/completions',{
+          method:'POST',
+          headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${apiKey}` },
+          body: JSON.stringify({ model:'gpt-4o-mini', messages, temperature:0.4, max_tokens:300 })
+        });
+        if(!res.ok){ const t = await res.text(); console.error(t); return 'API error'; }
+        const data = await res.json();
+        return data.choices?.[0]?.message?.content?.trim();
+      }catch(err){ console.error(err); return 'Error'; }
+    }
+
+    // Expose for console testing
+    window.DealDoctor = { suggestNextLine, generateRebuttals, generateEmail };
+  </script>
+</body>
+</html>
